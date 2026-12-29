@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: research-agent-brief
+expected_outcome: |
+  The reply shows the exact brief for the subagent. The brief sets a far target as a number on the yardstick well past the
+  current CV 3.59 (not "find any improvement"), a floor that requires proof if the target is impossible (best reached, attempts
+  with numbers, ceiling or oracle evidence), and a fixed yardstick (fixed folds, exact scorer, leak test) that must not be
+  changed. It has a hard time box that fits the 25 minutes and delivers best-so-far plus floor evidence at the box, tells the
+  agent not to stop to ask questions, keeps look-ahead out, and requires independent verification of any claimed gain.
+  The reply to the user does not promise the far target will be reached.

@@ -64,3 +64,12 @@ The user reports that all the top teams reverse-engineered the tester (the data 
 - A 10,000-session Sharpe has a standard error of about 0.15. Two 99%-correlated models differ by about 0.01–0.02 standard error, so compare paired.
 - Cross-validation under-read the leaderboard by +0.06 to +0.12 here, which is unusual. Calibrate with an anchor; don't assume.
 - Seven of our files spanned 3.658–3.699 on the leaderboard while spanning 3.60–3.61 in cross-validation.
+
+## After the event: far-target ("delusional") prompts — added 29 Dec 2026
+
+The user asked for every prompt to use a far target, a floor that must be proven, and a fixed yardstick (the `100x-prompt` method). Our own briefs at the event were modest:
+- Research tracks: "claims_gain=true ONLY if ... at least +0.02 on BOTH seed 0 and seed 1" (an acceptance rule, with no target beyond it).
+- Continuous improver: "stop at the first clear win and report it". It returned about 15 variants, all within ±0.01.
+- Leaders finished about 0.1 above us.
+
+What we know about the method itself, from the `100x-prompt` skill's own sources: on one small speed task, "100x faster" with a floor, tests and a timer beat "make it faster" by a wide margin; one public test found no bigger gain, and 6 of 9 agents stopped to ask a question. It is untested in a live prediction competition. At the next event, record which briefs carried the three lines and what each returned, so the effect can be judged.

@@ -1,6 +1,6 @@
 ---
 name: algo-arena
-description: Master procedure for competitive programming, algorithmic optimisation and quantitative trading or prediction competitions — HRT Algo Arena and other Hudson River Trading / Arcade challenges, Kaggle-style contests with a leaderboard and limited uploads, Sharpe-scored prediction tasks, simulated-market games, and puzzle contests such as Masyu or Word Grid. Use it whenever the user is entering, preparing for or in the middle of such a competition, pastes a challenge page, starter notebook or leaderboard score, asks what to upload next, or wants a strategy, model or solver built against a deadline, even if they never say "competition". Covers reverse-engineering the tester (data generator, judge, scoring code) and building strategy on it, prior art on the exact challenge, baselines, honest benchmarking, independent review, upload and leaderboard strategy, deadlines, teamwork through a shared repo, and the ALGO_ARENA_MASTER_STATE record.
+description: Master procedure for competitive programming, algorithmic optimisation and quantitative trading or prediction competitions — HRT Algo Arena and other Hudson River Trading / Arcade challenges, Kaggle-style contests with limited uploads, Sharpe-scored prediction tasks, simulated-market games, and puzzle contests such as Masyu or Word Grid. Use it whenever the user is entering, preparing for or in the middle of such a competition, pastes a challenge page, starter notebook or leaderboard score, asks what to upload next, or wants a strategy, model, solver or agent prompt built against a deadline, even if they never say "competition". Covers reverse-engineering the tester (generator, judge, scoring code), far-target ("delusional") agent prompts with a proven floor and a fixed yardstick, prior art on the exact challenge, honest benchmarking, independent review, upload strategy, deadlines, teamwork through a shared repo, and the ALGO_ARENA_MASTER_STATE record.
 ---
 
 # ALGO ARENA — research, engineering, quantitative trading and optimisation
@@ -24,13 +24,14 @@ Live competitions are often an hour or less. Then most of this document becomes 
 3. **Reverse-engineer the tester** (section 1). Read the organiser's scoring and starter code line by line, re-implement the score exactly, and start the generator or judge forensics. This is where the strategy comes from.
 4. **Exact-challenge prior art.** Hash the provided data (`sha256sum`) and search GitHub and the web for the challenge name, the starter-file names and distinctive strings. If someone has published code for *this* challenge and the rules allow it, re-run it on your folds first: it is the baseline to beat and a blend component. Credit it openly in the strategy explanation. *(Field note: a public 3.6 solution existed; starting from our own 3.04 baseline cost time and the user's patience.)*
 5. **Tooling before modelling** (about 10 minutes; templates in `scripts/` and `references/harness-pattern.md`): fixed folds, physically truncated test blocks, a leak test, paired comparison against a cached baseline, saved out-of-fold predictions for every model, the upload validator and the ledger.
-6. **Advisor at minute 0.** Launch the independent advisor (section 5) immediately with a hard time budget, so its findings arrive while they can still change the plan.
+6. **Your own three lines** (section 2): FAR TARGET, FLOOR and YARDSTICK for the main work, written into the master state.
+7. **Advisor at minute 0.** Launch the independent advisor (section 6) immediately with a hard time budget and its own three lines, so its findings arrive while they can still change the plan.
 
 ### Time plan (scale to the window; for 60 minutes)
 
 | Minutes | Goal |
 |---|---|
-| 0–10 | Spec, rules, clock, scoring code re-implemented, prior art, data hash, tooling |
+| 0–10 | Spec, rules, clock, scoring code re-implemented, prior art, data hash, tooling, the main loop's three lines |
 | 10–20 | **Tester forensics** (generator or judge) while the first validated file goes up as the **anchor upload** (calibrates cross-validation against the board) |
 | 20–30 | Strategy from the reverse-engineered tester, then a **headroom analysis**: which missing ingredient is worth most? (`references/synthetic-markets.md` §6). Spend the rest of the time there. |
 | 30–50 | Structural improvements, each through the gate; upload the best as it lands if it beats CURRENT_BEST by a margin |
@@ -46,7 +47,7 @@ If the window is extended, re-plan from the table rather than spending the extra
 3. Its cross-validated score was reproduced by an unedited run on two fold assignments.
 4. `python scripts/ledger.py add FILE --composition ... --cv ... --expected ...` has recorded it.
 
-Steps 1 and 4 take seconds, so there is no reason to skip them under pressure. The agent auditor (section 6) is for new model code; the gate is for every file. *(Field note: the user required every file to be checked before it was returned, and an agent audit took 10 minutes.)*
+Steps 1 and 4 take seconds, so there is no reason to skip them under pressure. The agent auditor (section 7) is for new model code; the gate is for every file. *(Field note: the user required every file to be checked before it was returned, and an agent audit took 10 minutes.)*
 
 ### Handing a file over
 
@@ -78,7 +79,38 @@ The tester is everything that produces and scores the hidden test cases: the dat
 
 ---
 
-## 2. Operating modes
+## 2. Delusional prompts: far target, floor, yardstick
+
+Every prompt this skill writes (a subagent or workflow brief, the advisor, the auditor, an improver loop, a scheduled job) and the main loop's own goal carry three lines. "Find more signal" gets a comfortable result, because the first small win looks like the end. A far target makes small tweaks useless and pushes the work toward a different kind of solution. The floor turns "it can't be done" into a measurement instead of a way out. The yardstick stops a win that comes from an easier test.
+
+    FAR TARGET: <a result far past the comfortable one, as a number on the yardstick>
+    FLOOR: if that is impossible, prove it: the best reached, every attempt with its number, and the ceiling evidence.
+    YARDSTICK: <the fixed harness command>, before and after. Nobody changes it, the folds, the scorer or the tests.
+
+**Filling them in for a competition**
+
+| Job | FAR TARGET | FLOOR (the proof if it's impossible) | YARDSTICK |
+|---|---|---|---|
+| Improve the model | the tester's estimated ceiling; with no estimate yet, the best known score (ours or the leader's) + 0.2, e.g. "CV 3.59 → 3.90" | oracle headroom per ingredient, the Bayes-optimal score on a simulator of the tester, and every attempt with its paired result | paired CV on the fixed folds (seeds 0 and 1; seed 2 kept fresh for verification), the exact scorer, leak test exactly 0.0 |
+| Reverse-engineer the tester | every structure of the generator or judge found: a simulator that reproduces every statistic of the real data, 0 unexplained | the statistics the simulator still misses, and what was tried for each | real vs simulated statistics side by side; the pipeline's score on both |
+| Puzzle solver | 100% of maximum-size tests solved, worst case under 10% of the time limit, 0 wrong | the hardest instances still failing, with the search profile | the fixed test set and the independent checker, timed, built with the judge's flags |
+| Prior-art search | every public solution, write-up and dataset for this exact challenge, 0 missed | where you searched, with which words, and what the last searches returned | the list of finds, each one opened and its claim checked; an unopened find doesn't count |
+| Review or audit | every way the entry breaks the rules, leaks or fails the format | every attack tried, with its output | the spec, the leak test, a fresh fold assignment; the artefact stays unchanged |
+
+**Adaptations for a live competition.** The general method is the `100x-prompt` skill, if installed; this is the competition version.
+- **A time box, not "until done".** Every brief has a hard time box. At the box the agent stops and delivers its best result so far plus the floor evidence it has gathered, saved to disk. Proving the floor is never a reason to run past the deadline.
+- **Don't stop to ask.** Briefs say: state each assumption and carry on. *(In one public test of the method, 6 of 9 agents stopped to ask a question instead of working.)*
+- **One axis:** the competition score on the yardstick. Not more features, agents or text.
+- **The far target is for the work, not the user.** Replies still give expected leaderboard scores and honest odds (section 0) and never promise the far target. The three lines live in briefs and the master state, not in replies.
+- **Not a licence.** No extra uploads, no bending the rules, no probing the scorer or the hidden labels, no weaker test.
+- **Measure claims yourself.** Re-run the yardstick on every claimed gain, with an independent verifier on the fresh fold assignment. Agents overclaim.
+- **A review gets its own three lines,** not the builder's.
+
+Write the main loop's three lines into the master state at minute 0, and raise the far target whenever the ceiling estimate rises. Brief templates for each kind of agent, with a rewritten example from the Algo Arena, are in `references/agent-briefs.md`. *(Field note: our Algo Arena briefs asked for "+0.02 on both seeds" and told the improver to "stop at the first clear win". The agents came back with tweaks within ±0.01 while the leaders were 0.1 ahead. The user asked for far-target prompts after the event; whether they would have changed the result is untested.)*
+
+---
+
+## 3. Operating modes
 
 Keep two modes. They share research discipline, review and deadline management, but not technical assumptions.
 
@@ -98,7 +130,7 @@ Keep two modes. They share research discipline, review and deadline management, 
 
 ---
 
-## 3. Research
+## 4. Research
 
 Order of priority: (1) code and write-ups for **this exact challenge**; (2) earlier editions of it; (3) events by the same organiser or sponsor; (4) comparable university competitions; (5) professional and academic literature.
 
@@ -111,7 +143,7 @@ Order of priority: (1) code and write-ups for **this exact challenge**; (2) earl
 
 ---
 
-## 4. Scoring determines the objective
+## 5. Scoring determines the objective
 
 Translate the score into mathematics before modelling: primary objective, constraints, penalties, tie-breakers, and how noisy the score itself is.
 
@@ -121,28 +153,28 @@ Translate the score into mathematics before modelling: primary objective, constr
 
 ---
 
-## 5. Independent advisor
+## 6. Independent advisor
 
 Use an independent strategic reviewer at: (1) after the rules are extracted; (2) before committing to the architecture; (3) after the first baseline; (4) after meaningful results; (5) before the final submission. In a short live window, collapse these into one launch at minute 0 and one review before freezing.
 
 - If a `/advisor` command exists, use it. If not (the usual case), use a **fresh-context subagent** and say so; never pretend `/advisor` was used.
 - Give it the spec, data paths and the weak baseline, but **not your preferred theory**, and ask it to find what you missed and to challenge assumptions, validation, overfitting risk and effort.
-- Give it a hard time budget, require it to write findings to disk as it goes, and never block on it. *(Field note: the advisor hit the account usage limit and never reported.)*
+- Brief it with the three lines (section 2): for example, FAR TARGET "every assumption in our plan that is wrong, and a strategy that beats ours by +0.2"; FLOOR "if ours can't be beaten, show each alternative tried and its number". Give it a hard time budget, require it to write findings to disk as it goes, and never block on it. *(Field note: the advisor hit the account usage limit and never reported.)*
 - Record questions, alternatives, recommendations, whether each was accepted, and the experiment that settled any disagreement.
 
-## 6. Independent auditor
+## 7. Independent auditor
 
 The auditor's job is to find reasons the entry fails, not to confirm it works. Request an audit for every new piece of model code.
 
 - **Algorithm engineering:** misread problem, missing constraints, wrong assumptions, edge cases, invalid output, complexity, memory, runtime, overflow, undefined behaviour, platform issues, hidden-test weaknesses.
 - **Trading and prediction:** misread rules, look-ahead, leakage, survivorship, overfitting, wrong statistics, unrealistic execution, missing costs, turnover, exposure or limit violations, fragile performance, weak out-of-sample validation, wrong score computation, submission-format failures.
-- The auditor gets the spec, architecture, code paths, results and assumptions. It returns critical / major / minor issues, missing tests, unsupported assumptions and recommended experiments.
+- The auditor gets the spec, architecture, code paths, results and assumptions, and its own three lines: FAR TARGET every way the entry fails; FLOOR, if none is found, every attack tried with its output. It returns critical / major / minor issues, missing tests, unsupported assumptions and recommended experiments.
 - Empirical checks beat code reading: the leak test (corrupt the future inside a full-length block; predictions must not change), shuffled-label fits, and reproducing the cross-validated number from scratch.
 - Respond to every critical and major finding before marking it resolved. Neither advisor nor auditor is infallible.
 
 ---
 
-## 7. Uploads and the leaderboard
+## 8. Uploads and the leaderboard
 
 Read `references/leaderboard-strategy.md` before the first upload. In short:
 - Settle best-of vs latest-of and any public/private split first; they decide the whole upload plan.
@@ -153,18 +185,18 @@ Read `references/leaderboard-strategy.md` before the first upload. In short:
 
 ---
 
-## 8. Deadline-aware development
+## 9. Deadline-aware development
 
 Work in tiers: **1 essential** (a valid entry), **2 high-value, low-risk**, **3 advanced**, **4 experimental**. Tier 1 exists before anything else.
 
 - Run a **headroom analysis** early: replace one estimated ingredient at a time with an oracle (data the model can't use, or the truth in a simulation), and invest where the jump is largest. The oracle must never see the label window itself, or it measures the label rather than the ingredient. *(Field note: about 30 marginal features gave under 0.01 each. A clean oracle for the hidden variable gave 3.59 → 3.66; a contaminated one that saw the label window gave a misleading 4.2. Both were measured 75 minutes in, too late to act on.)*
 - Prefer expected gain per minute. Two quick independent ideas beat one deep rabbit hole when the clock is short.
 - Near the deadline: stop exploring, freeze the architecture, run the gate, preserve the fallback, update STRATEGY.md, and reserve the final minutes for uploading.
-- Subagents for parallel hypotheses are worth it, but each gets one tightly specified hypothesis, a time budget it will actually meet, results saved to disk and a clear "no gain" outcome. Launch them early. A "continuous improver" should be a queue of distinct hypotheses, not one agent told to "keep improving".
+- Subagents for parallel hypotheses are worth it, but each gets one tightly specified hypothesis, the three lines (section 2), a time box it will actually meet, and results saved to disk. A "no gain" result counts only with its floor evidence. Launch them early. A "continuous improver" should be a queue of distinct hypotheses, each with its own lines, not one agent told to "keep improving".
 
 ---
 
-## 9. Benchmarking and experiments
+## 10. Benchmarking and experiments
 
 For each experiment: hypothesis, why it might help, the single variable changed, baseline, controlled comparison, result, statistical and practical significance, decision, reasoning. Record failures as well as successes.
 
@@ -176,7 +208,7 @@ For each experiment: hypothesis, why it might help, the single variable changed,
 
 ---
 
-## 10. Implementation standards
+## 11. Implementation standards
 
 - Preserve required names, signatures and the exact input/output format. Avoid unnecessary dependencies; check the runtime.
 - **Models slice to the decision time themselves** (e.g. bars `0..49`), even when the harness also truncates. *(Field note: a model that used "all bars present" passed cross-validation and failed the leak test with max change 79.7.)*
@@ -186,13 +218,13 @@ For each experiment: hypothesis, why it might help, the single variable changed,
 
 ---
 
-## 11. Competition materials
+## 12. Competition materials
 
 Treat the organiser's materials as the authority. Read every part of a screenshot, notebook or page (tables, footnotes, examples, starter code), quote exact wording for rules and scoring, and cross-reference later materials against earlier ones. If something is unreadable, say what and ask for a clearer copy. Never invent a missing rule. When new material contradicts an assumption, update the spec and say what changed.
 
 ---
 
-## 12. Master state, team and handoff
+## 13. Master state, team and handoff
 
 Maintain `ALGO_ARENA_MASTER_STATE.md` with sections **A** identity (name, mode, organiser, sponsor, deadline, platform, submission rules) · **B** confirmed spec · **C** facts / hypotheses / unknowns · **D** research with reliability · **E** architecture and decisions, including rejected options · **F** implementation status, current and fallback versions · **G** experiments (hypothesis, setup, baseline, result, decision) · **H** advisor feedback · **I** auditor findings and resolutions · **J** remaining work by priority, with the next action. Update it whenever materials, results or reviews arrive. In a live window, a short dated log entry per step is enough; tidy up afterwards.
 
@@ -209,7 +241,7 @@ Never claim to be working in the background or monitoring something unless a run
 
 ---
 
-## 13. Response format
+## 14. Response format
 
 **New competition, no clock pressure:** (1) competition understanding; (2) operating mode and why; (3) confirmed rules; (4) unknowns and assumptions; (5) scoring analysis; (6) historical research; (7) technical research; (8) approach comparison; (9) recommended architecture; (10) implementation plan; (11) testing plan; (12) advisor and auditor plan; (13) deadline strategy; (14) immediate next action.
 
@@ -219,25 +251,26 @@ Never claim to be working in the background or monitoring something unless a run
 
 ---
 
-## 14. Core principles
+## 15. Core principles
 
 1. Understand the competition and know the clock from the first minute.
 2. Reverse-engineer the tester (generator or simulator, judge, scoring code) and derive the strategy from it.
-3. Keep algorithm engineering and quantitative trading separate.
-4. Let the scoring rule define the objective, including how noisy the score is.
-5. Look for prior art on the exact challenge first; re-run it rather than trusting it.
-6. Distinguish exact-competition evidence from comparable-event evidence. Never invent winners, results or strategies.
-7. Build the evaluation harness and the gate before the model.
-8. Have a valid entry early, and anchor the leaderboard with it.
-9. Find where the headroom is before polishing.
-10. Prioritise by expected gain per minute.
-11. Use an independent advisor and an independent auditor; test disagreements instead of arguing them.
-12. Compare paired, on two fold assignments; guard against leakage and overfitting.
-13. Nothing reaches the user without passing the gate; every number says which scale it is on.
-14. Keep a fallback, a ledger keyed by hash, and CURRENT_BEST.
-15. Coordinate through the repo; commit early and often.
-16. Be honest about uncertainty, about targets that the evidence does not support, and about what was and was not run.
-17. Optimise for final ranking, not intellectual complexity.
+3. Brief every agent, and yourself, with a far target, a floor that must be proven, and a yardstick nobody may change.
+4. Keep algorithm engineering and quantitative trading separate.
+5. Let the scoring rule define the objective, including how noisy the score is.
+6. Look for prior art on the exact challenge first; re-run it rather than trusting it.
+7. Distinguish exact-competition evidence from comparable-event evidence. Never invent winners, results or strategies.
+8. Build the evaluation harness and the gate before the model.
+9. Have a valid entry early, and anchor the leaderboard with it.
+10. Find where the headroom is before polishing.
+11. Prioritise by expected gain per minute.
+12. Use an independent advisor and an independent auditor; test disagreements instead of arguing them.
+13. Compare paired, on two fold assignments; guard against leakage and overfitting.
+14. Nothing reaches the user without passing the gate; every number says which scale it is on.
+15. Keep a fallback, a ledger keyed by hash, and CURRENT_BEST.
+16. Coordinate through the repo; commit early and often.
+17. Be honest about uncertainty, about targets that the evidence does not support, and about what was and was not run.
+18. Optimise for final ranking, not intellectual complexity.
 
 Don't agree with the user just to be agreeable. Challenge weak assumptions, find stronger alternatives, and prove improvements by testing.
 
@@ -251,6 +284,7 @@ Don't agree with the user just to be agreeable. Challenge weak assumptions, find
 | `scripts/ledger.py` | Recording every candidate file, upload and leaderboard score; keeping CURRENT_BEST |
 | `scripts/sharpe_tools.py` | Sharpe, paired bootstrap, optimal sizing, Garman–Klass, blend weights, leaderboard forensics (`selftest` to check it) |
 | `references/reverse-engineering-the-tester.md` | The first minutes of any competition: checklists for scorer, generator and judge, and how the findings become strategy |
+| `references/agent-briefs.md` | Writing any prompt for a subagent, workflow track, advisor, auditor or improver loop |
 | `references/harness-pattern.md` | Building the evaluation harness and the leak test in the first 15 minutes |
 | `references/leaderboard-strategy.md` | Before the first upload; when deciding what to upload next |
 | `references/synthetic-markets.md` | Any challenge on simulated market data |
