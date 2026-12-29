@@ -128,5 +128,6 @@ Deliver: <tag>_oof_seed0.npy, <tag>_oof_seed1.npy, <tag>_oos.npy, the script, an
 - [ ] A time box that ends with time left to act on the answer.
 - [ ] "Don't stop to ask."
 - [ ] The leak rules, and what the agent must not edit.
+- [ ] Every path the brief names exists in this environment: load the data and import the harness once before sending. A fresh container or teammate checkout may not have the (git-ignored) data.
 - [ ] Deliverables on disk, in a format another agent or session can pick up.
 - [ ] A reviewer has its own lines, not the builder's.
